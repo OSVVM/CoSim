@@ -3,6 +3,7 @@
 | Revision  |  Release Summary | 
 ------------|-------------------
 | ????.??   | streamGetBurst updated to add returning RX byte count |
+|           | Added C API for low level routines |
 | 2026.08   | Added support for DLL and PHY traffic generation over MIT for PCIe VC |
 |           | Added support for burst word transactions |
 |           | Updated rv32 to 1.3.6 |
@@ -18,8 +19,9 @@
 | 2023.05   | Support for split transactions, responder, streaming and checking |
 | 2023.01   | Initial release |
 
-## ????.?? September 2026
-- Variants of streamGetBurst added to return RX byte count when bytesize parameter passed in as *int
+## ????.?? December 2026
+- Variants of streamGetBurst added to return RX byte count when bytesize parameter passed in as an integer pointer.
+- Added C API equivalent functions for the C++ low level routines to allow user co-simulation code to be compiled as pure C. Document updated for the C API functions.
 
 ## 2026.08 August 2026
 - Added support for DLL and PHY traffic generation over MIT for PCIe VC with
