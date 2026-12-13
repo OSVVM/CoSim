@@ -126,7 +126,7 @@ uint16_t VTransUserC_64_16 (const int op, uint64_t *addr, const uint16_t data, i
 
 uint32_t VTransUserC_64_32 (const int op, uint64_t *addr, const uint32_t data, int* status, const int prot, const uint32_t node)
 {
-    return VTransUserCommon(op, *addr, data, status, prot, node);
+    return VTransUserCommon(op, addr, data, status, prot, node);
 }
 
 // -------------------------------------------------------------------------
