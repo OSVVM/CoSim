@@ -15,7 +15,7 @@
 //
 //  Revision History:
 //    Date      Version    Description
-//    12/2026   ????.??    Initial revision
+//    12/2026   2026.12    Initial revision
 //
 //
 //  This file is part of OSVVM.
