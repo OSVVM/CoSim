@@ -58,10 +58,10 @@ class Listener(RDLListener) :
     self.hier_list = []
     self.new_reg   = True
     self.cosim     = cosim
-    self.node      = node
-    self.pkrdlhdr  = pkrdlhdr  # Platform only
-    self.delay     = delay     # cosim only
-    self.clkperiod = clkperiod # cosim only
+    self.node      = int(node)
+    self.pkrdlhdr  = pkrdlhdr       # Platform only
+    self.delay     = int(delay) + 1 # cosim only
+    self.clkperiod = int(clkperiod) # cosim only
 
     self.out_file = "_" + outfile.replace('/', '_').upper() + "_"
     self.out_file = self.out_file.replace('.', '_')
@@ -89,15 +89,15 @@ class Listener(RDLListener) :
       print("#include \"OsvvmVUser.h\"")
       print("// Definitions for co-simulation builds\n")
       print("#ifdef __cplusplus")
-      print("#define OSVVMMAIN    extern \"C\" VUserMain" + str(self.node))
+      print("#define OSVVMMAIN    extern \"C\" void VUserMain" + str(self.node))
       print("#else")
-      print("#define OSVVMMAIN               VUserMain"   + str(self.node))
+      print("#define OSVVMMAIN               void VUserMain"   + str(self.node))
       print("#endif\n")
       print("#ifndef SOC_OSVVM_NODE" + str(self.node)+ "\n#define SOC_OSVVM_NODE"+ str(self.node) + "         " + str(self.node) + "\n#endif\n")
       print("#ifndef SOC_OSVVM_CLK_PERIOD_PS\n#define SOC_OSVVM_CLK_PERIOD_PS " + str(self.clkperiod) + "\n#endif\n")
     else :
       print("#include \"" + self.pkrdlhdr + "\"\n")
-      print("#define OSVVMAIN       main\n")
+      print("#define OSVVMMAIN       void main\n")
 
   # -----------------------------------------
   # Generate a register class header
@@ -105,7 +105,7 @@ class Listener(RDLListener) :
   def __gen_class_type_head (self, node, name):
 
     type_prefix = name[:-1].lower()
-    osvvm_type  = type_prefix + "osvvm_t"
+    osvvm_type  = type_prefix + "t"
     field       = node.get_path_segment()
 
     if self.cosim :
@@ -206,7 +206,7 @@ class Listener(RDLListener) :
       print("                    };\n")
       print("    inline " + base_type + " value()                    {")
       print("                        uint32_t rdata;")
-      print("                        rdata = VTransUserCommon(READ_OP, &reg, 0, &dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");")
+      print("                        rdata = VTransUserCommon(READ_OP, &reg, (uint32_t)0, &dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");")
       print("                        VTick(rand() % " + str(self.delay) + ", false, false, SOC_OSVVM_NODE" + str(self.node) + ");\n")
       print("                        return rdata;")
       print("                    };")
@@ -248,12 +248,12 @@ class Listener(RDLListener) :
     if rmw :
       print("    inline void     " + field_name + " (const " + base_type + " data) {")
       print("                        uint32_t rdata;\n                        uint32_t reg64_off = reg + " + str(offset) + ";\n");
-      print("                        rdata = VTransUserCommon(READ_OP, &reg64_off, 0, dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");")
+      print("                        rdata = VTransUserCommon(READ_OP, &reg64_off, (uint32_t)0, &dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");")
 
       print("                        rdata &= " + hex(0xffffffff & ~(((1 << (msb+1-lsb))-1) << lsb)) + ";")
 
       print("                        rdata |= (data & " + hex((1 << (msb+1-lsb))-1) + ") << " + str(lsb) + ";")
-      print("                        VTransUserCommon(WRITE_OP, &reg_off, rdata, &dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");")
+      print("                        VTransUserCommon(WRITE_OP, &reg64_off, rdata, &dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");")
       print("                        VTick(rand() % " + str(self.delay) + ", false, false, SOC_OSVVM_NODE" + str(self.node) + ");")
       print("                      };\n")
 
@@ -273,7 +273,7 @@ class Listener(RDLListener) :
     print("    inline "+ base_type + " " + field_name + " () {")
     print("                        uint32_t rdata;\n")
     print("                        uint32_t reg64_off = reg + " + str(offset) + ";\n");
-    print("                        rdata = VTransUserCommon(READ_OP, &reg64_off, 0, &dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");");
+    print("                        rdata = VTransUserCommon(READ_OP, &reg64_off, (uint32_t)0, &dummy_status, 0, SOC_OSVVM_NODE" + str(self.node) + ");");
 
     print("                        VTick(rand() % " + str(self.delay) + ", false, false, SOC_OSVVM_NODE" + str(self.node) + ");\n")
 
@@ -352,7 +352,7 @@ class Listener(RDLListener) :
           name = name[:-2]
 
         # Get the OSVVM type for this segment
-        type = hier_str.lower() + node.type_name + "_osvvm_t"
+        type = hier_str.lower() + node.type_name + "_t"
 
         # Print class opening definition
         print ("// -----------------------------------------------------")
@@ -372,7 +372,8 @@ class Listener(RDLListener) :
 
           child_name      = child.get_path_segment()
           child_type      = child.type_name
-          type_prefix     = type[:-7]
+
+          type_prefix     = type[:-1]
 
           if child.is_array :
 
@@ -384,7 +385,7 @@ class Listener(RDLListener) :
             array_dimension = str(child.array_dimensions[0])
 
             print("        for(int idx = 0; idx < " + array_dimension + "; idx++)\n        {")
-            print("            " + child_name + "[idx] = new " + type_prefix + "_" + child_type + "_osvvm_t (base_addr +")
+            print("            " + child_name + "[idx] = new " + type_prefix + "_" + child_type + "_t (base_addr +")
             if size_list :
               for element in size_list :
                 print("                                                                                   " + element + " +");
@@ -392,11 +393,11 @@ class Listener(RDLListener) :
             print("        };\n")
 
             size_list.append(array_dimension + "*sizeof(" + type_prefix + "_" + child_type + "_t)/4")
-            ptr_list.append("    " + type_prefix + "_" + child_type + "_osvvm_t* " + child_name + "[" + array_dimension + "];")
+            ptr_list.append("    " + type_prefix + "_" + child_type + "_t* " + child_name + "[" + array_dimension + "];")
 
           else :
 
-            print("        " + child_name +" = new " + type_prefix + "_" + child_type + "_osvvm_t (base_addr", end='')
+            print("        " + child_name +" = new " + type_prefix + "_" + child_type + "_t (base_addr", end='')
             if size_list :
               print(" +")
               for element in size_list :
@@ -410,7 +411,7 @@ class Listener(RDLListener) :
               print(");")
 
             size_list.append("sizeof(" + type_prefix + "_" + child_type + "_t)/4")
-            ptr_list.append("    " + type_prefix + "_" + child_type + "_osvvm_t* " + child_name + ";")
+            ptr_list.append("    " + type_prefix + "_" + child_type + "_t* " + child_name + ";")
 
         print("    };\n")
 
@@ -445,7 +446,7 @@ def processCmdLine():
     parser.add_argument('-n', '--node',        dest='node',      default=0,           action='store',      help='Specify co-sim node number (cosim only)')
     parser.add_argument('-d', '--delay_range', dest='delay',     default=32,          action='store',      help='Specify maximum clock delay between transactions (cosim only)')
     parser.add_argument('-C', '--clk_period',  dest='clkperiod', default=10000,       action='store',      help='Specify the co-sim clock period in ps (cosim only)')
-    parser.add_argument('-P', '--pkrdlhdr',    dest='pkrdlhdr',  default="csr.h",     action='store',      help='Specify the peakrdl C header filem (platform only)')
+    parser.add_argument('-P', '--pkrdlhdr',    dest='pkrdlhdr',  default="csr.h",     action='store',      help='Specify the peakrdl C header file (platform only)')
 
     return parser.parse_args()
 
@@ -483,7 +484,7 @@ if __name__ == "__main__":
 
     # Traverse the register model!
     walker   = RDLWalker(unroll=False)
-    listener = Listener(cmdArgs.outFile, cmdArgs.pkrdlhdr, cmdArgs.cosim, cmdArgs.delay + 1, cmdArgs.clkperiod, cmdArgs.node)
+    listener = Listener(cmdArgs.outFile, cmdArgs.pkrdlhdr, cmdArgs.cosim, cmdArgs.delay, cmdArgs.clkperiod, cmdArgs.node)
 
     walker.walk(root, listener)
 
